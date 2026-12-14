@@ -1264,5 +1264,268 @@
     }
 })();
 </script>
+    <script>
+(function () {
+    const COLOR_OUT_KEY = 'filament_calc_color_outputs_v1';
+
+    const LABELS = {
+        cs: {
+            sectionTitle: 'Hotové nitě podle barvy',
+            sectionHint: 'Zadejte hmotnost hotových strun pro každou barvu z kroku 1',
+            inputShort: 'Vstup',
+            wasteLabel: 'Odpad',
+            noPlates: 'Přidejte desky v kroku 1 — objeví se pole pro jednotlivé barvy.',
+            overWarn: 'Vyšší než vstup barvy'
+        },
+        ua: {
+            sectionTitle: 'Готові нитки за кольором',
+            sectionHint: 'Введіть вагу готових ниток для кожного кольору з кроку 1',
+            inputShort: 'Вхід',
+            wasteLabel: 'Відходи',
+            noPlates: 'Додайте пластини на кроці 1 — з’являться поля для кожного кольору.',
+            overWarn: 'Більше за вхід кольору'
+        },
+        ru: {
+            sectionTitle: 'Готовые нити по цветам',
+            sectionHint: 'Введите вес готовых нитей для каждого цвета из шага 1',
+            inputShort: 'Вход',
+            wasteLabel: 'Отходы',
+            noPlates: 'Добавьте пластины на шаге 1 — появятся поля для каждого цвета.',
+            overWarn: 'Больше входа цвета'
+        }
+    };
+
+    let colorOutputs = {};
+    try {
+        const saved = localStorage.getItem(COLOR_OUT_KEY);
+        if (saved) colorOutputs = JSON.parse(saved) || {};
+    } catch (e) {}
+
+    function saveColorOutputs() {
+        try {
+            localStorage.setItem(COLOR_OUT_KEY, JSON.stringify(colorOutputs));
+        } catch (e) {}
+    }
+
+    function parseNum(val) {
+        if (typeof val !== 'string') val = String(val ?? '');
+        const cleaned = val.replace(',', '.').replace(/[^\d.]/g, '');
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+    }
+
+    function formatWeight(grams, unit) {
+        const val = unit === 'kg' ? grams / 1000 : grams;
+        return unit === 'kg' ? val.toFixed(3).replace('.', ',') : val.toFixed(1).replace('.', ',');
+    }
+
+    function getColorName(colorId, lang) {
+        const t = (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS[lang] && TRANSLATIONS[lang].colors) || {};
+        return t[colorId] || colorId;
+    }
+
+    function ensureContainers() {
+        const finishedInput = document.getElementById('finished-weight');
+        const step2Section = finishedInput ? finishedInput.closest('section') : null;
+        if (step2Section && !document.getElementById('per-color-outputs-box')) {
+            const box = document.createElement('div');
+            box.id = 'per-color-outputs-box';
+            box.className = 'bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2.5';
+            step2Section.appendChild(box);
+        }
+
+        const resultsSection = document.getElementById('res-waste-percent')
+            ? document.getElementById('res-waste-percent').closest('section')
+            : null;
+        if (resultsSection && !document.getElementById('per-color-results-box')) {
+            const rBox = document.createElement('div');
+            rBox.id = 'per-color-results-box';
+            rBox.className = 'bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2';
+            const grid = resultsSection.querySelector('.grid.grid-cols-3');
+            if (grid && grid.parentNode) {
+                grid.parentNode.insertBefore(rBox, grid.nextSibling);
+            } else {
+                resultsSection.appendChild(rBox);
+            }
+        }
+    }
+
+    function getGroupedInputs() {
+        const map = {};
+        if (typeof state === 'undefined' || !Array.isArray(state.plates)) return map;
+        for (const p of state.plates) {
+            if (!p || !p.color) continue;
+            const w = parseFloat(p.weight);
+            if (!Number.isFinite(w) || w <= 0) continue;
+            map[p.color] = (map[p.color] || 0) + w;
+        }
+        return map;
+    }
+
+    function syncPerColorUI() {
+        if (typeof state === 'undefined') return;
+        ensureContainers();
+
+        const lang = state.lang || 'cs';
+        const unit = state.unit || 'g';
+        const L = LABELS[lang] || LABELS.cs;
+        const groupedInput = getGroupedInputs();
+        const colors = Object.keys(groupedInput);
+
+        const outBox = document.getElementById('per-color-outputs-box');
+        const resBox = document.getElementById('per-color-results-box');
+        if (!outBox || !resBox) return;
+
+        if (colors.length === 0) {
+            outBox.innerHTML = `<p class="text-xs text-slate-400">${L.noPlates}</p>`;
+            resBox.classList.add('hidden');
+            return;
+        }
+
+        let totalInputG = 0;
+        let totalOutputG = 0;
+        let hasAnyColorOutput = false;
+
+        const rowsHtml = colors.map((colorId) => {
+            const inG = groupedInput[colorId];
+            totalInputG += inG;
+
+            const rawVal = colorOutputs[colorId] ?? '';
+            const outG = unit === 'kg' ? parseNum(rawVal) * 1000 : parseNum(rawVal);
+            if (String(rawVal).trim() !== '') hasAnyColorOutput = true;
+
+            totalOutputG += outG;
+            const wasteG = Math.max(0, inG - outG);
+            const wastePct = inG > 0 ? (wasteG / inG) * 100 : 0;
+            const over = outG > inG;
+
+            const swatch = (typeof PLATE_COLORS !== 'undefined'
+                ? PLATE_COLORS.find((c) => c.id === colorId)
+                : null);
+            const swatchClass = swatch ? swatch.swatchClass : 'bg-slate-600';
+
+            return `
+                <div class="flex items-center justify-between gap-2 bg-slate-900 border ${over ? 'border-rose-500/60' : 'border-slate-800'} rounded-lg px-2.5 py-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-4 h-4 rounded-full shrink-0 ${swatchClass}"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-bold text-slate-100 truncate">${getColorName(colorId, lang)}</div>
+                            <div class="text-[10px] text-slate-400">${L.inputShort}: ${formatWeight(inG, unit)} ${unit}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <input type="text" inputmode="decimal" data-color-out="${colorId}" value="${String(rawVal).replace(/"/g, '&quot;')}" placeholder="0"
+                            class="w-24 h-9 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-2 text-right text-sm font-bold text-emerald-400 outline-none">
+                        <span class="text-xs font-semibold text-slate-400">${unit}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        outBox.innerHTML = `
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">${L.sectionTitle}</span>
+                <span class="text-[10px] text-slate-400">${L.sectionHint}</span>
+            </div>
+            <div class="space-y-1.5">${rowsHtml}</div>
+        `;
+
+        outBox.querySelectorAll('input[data-color-out]').forEach((inp) => {
+            inp.addEventListener('input', function () {
+                const cid = this.getAttribute('data-color-out');
+                colorOutputs[cid] = this.value;
+                saveColorOutputs();
+                syncPerColorUI();
+            });
+        });
+
+        // Блок результатов по каждому цвету
+        resBox.classList.remove('hidden');
+        const resRowsHtml = colors.map((colorId) => {
+            const inG = groupedInput[colorId];
+            const rawVal = colorOutputs[colorId] ?? '';
+            const outG = unit === 'kg' ? parseNum(rawVal) * 1000 : parseNum(rawVal);
+            const wasteG = Math.max(0, inG - outG);
+            const wastePct = inG > 0 ? (wasteG / inG) * 100 : 0;
+            const swatch = (typeof PLATE_COLORS !== 'undefined'
+                ? PLATE_COLORS.find((c) => c.id === colorId)
+                : null);
+            const swatchClass = swatch ? swatch.swatchClass : 'bg-slate-600';
+
+            return `
+                <div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/70 last:border-b-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full ${swatchClass}"></span>
+                        <span class="font-semibold text-slate-200">${getColorName(colorId, lang)}</span>
+                        <span class="text-slate-500">(${formatWeight(inG, unit)} → ${formatWeight(outG, unit)} ${unit})</span>
+                    </div>
+                    <div class="text-right font-extrabold text-amber-400">
+                        ${wastePct.toFixed(1)}% <span class="text-[10px] font-semibold text-slate-400">(${formatWeight(wasteG, unit)} ${unit})</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        resBox.innerHTML = `
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${L.wasteLabel} — ${L.sectionTitle}</div>
+            <div>${resRowsHtml}</div>
+        `;
+
+        // Если пользователь вводит вес по цветам — синхронизируем общий дашборд
+        if (hasAnyColorOutput && totalInputG > 0) {
+            const clampedOut = Math.min(totalOutputG, totalInputG);
+            const wasteG = Math.max(0, totalInputG - totalOutputG);
+            const wastePct = (wasteG / totalInputG) * 100;
+            const yieldPct = Math.max(0, Math.min(100, (clampedOut / totalInputG) * 100));
+
+            const elWastePct = document.getElementById('res-waste-percent');
+            const elYieldPct = document.getElementById('res-yield-percent');
+            const barYield = document.getElementById('bar-yield');
+            const barWaste = document.getElementById('bar-waste');
+            const mIn = document.getElementById('metric-input-val');
+            const mOut = document.getElementById('metric-output-val');
+            const mWaste = document.getElementById('metric-waste-val');
+
+            if (elWastePct) elWastePct.textContent = wastePct.toFixed(1) + ' %';
+            if (elYieldPct) elYieldPct.textContent = yieldPct.toFixed(1) + ' %';
+            if (barYield) barYield.style.width = yieldPct.toFixed(1) + '%';
+            if (barWaste) barWaste.style.width = Math.max(0, Math.min(100, wastePct)).toFixed(1) + '%';
+            if (mIn) mIn.textContent = formatWeight(totalInputG, unit);
+            if (mOut) mOut.textContent = formatWeight(totalOutputG, unit);
+            if (mWaste) mWaste.textContent = formatWeight(wasteG, unit);
+        }
+    }
+
+    // Оборачиваем renderAll, если он существует, без переписывания основной логики
+    if (typeof window.renderAll === 'function') {
+        const origRenderAll = window.renderAll;
+        window.renderAll = function () {
+            origRenderAll.apply(this, arguments);
+            syncPerColorUI();
+        };
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[onclick*="resetCalculation"]');
+        if (btn) {
+            colorOutputs = {};
+            saveColorOutputs();
+            setTimeout(syncPerColorUI, 0);
+        }
+    }, true);
+
+    document.addEventListener('input', function () {
+        setTimeout(syncPerColorUI, 0);
+    }, true);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            setTimeout(syncPerColorUI, 0);
+        });
+    } else {
+        setTimeout(syncPerColorUI, 0);
+    }
+})();
+</script>
 </body>
 </html>
