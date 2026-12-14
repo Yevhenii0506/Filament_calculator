@@ -1179,6 +1179,88 @@
         window.addEventListener('DOMContentLoaded', () => {
             renderAll();
         });
-    </script>
+    </script> 
+    <script>
+(function () {
+    const DRAFT_KEY = 'filament_calc_draft_v1';
+
+    function getDraftFromDOM() {
+        if (typeof state === 'undefined') return null;
+        const finishedInput = document.getElementById('finished-weight');
+        return {
+            lang: state.lang,
+            unit: state.unit,
+            selectedColor: state.selectedColor,
+            plates: Array.isArray(state.plates) ? state.plates : [],
+            selectedDiameter: state.selectedDiameter,
+            finishedWeightRaw: finishedInput ? finishedInput.value : (state.finishedWeightRaw || '')
+        };
+    }
+
+    function saveDraftNow() {
+        try {
+            const draft = getDraftFromDOM();
+            if (!draft) return;
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        } catch (e) {
+            console.warn('Draft save error:', e);
+        }
+    }
+
+    function restoreDraftNow() {
+        try {
+            if (typeof state === 'undefined') return;
+            const raw = localStorage.getItem(DRAFT_KEY);
+            if (!raw) return;
+            const draft = JSON.parse(raw);
+            if (!draft || typeof draft !== 'object') return;
+
+            if (draft.lang) state.lang = draft.lang;
+            if (draft.unit) state.unit = draft.unit;
+            if (draft.selectedColor) state.selectedColor = draft.selectedColor;
+            if (Array.isArray(draft.plates)) state.plates = draft.plates;
+            if (draft.selectedDiameter) state.selectedDiameter = draft.selectedDiameter;
+            if (typeof draft.finishedWeightRaw === 'string') {
+                state.finishedWeightRaw = draft.finishedWeightRaw;
+                const finishedInput = document.getElementById('finished-weight');
+                if (finishedInput) finishedInput.value = draft.finishedWeightRaw;
+            }
+
+            if (typeof renderAll === 'function') {
+                renderAll();
+            }
+        } catch (e) {
+            console.warn('Draft restore error:', e);
+        }
+    }
+
+    // Очистка черновика при нажатии на кнопку сброса ("Nový výpočet")
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('button[onclick*="resetCalculation"]');
+        if (btn) {
+            try {
+                localStorage.removeItem(DRAFT_KEY);
+            } catch (err) {}
+        }
+    }, true);
+
+    // Сохранение при любом вводе, клике или сворачивании/блокировке экрана
+    document.addEventListener('input', saveDraftNow, true);
+    document.addEventListener('change', saveDraftNow, true);
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') saveDraftNow();
+    });
+    window.addEventListener('pagehide', saveDraftNow);
+    window.addEventListener('beforeunload', saveDraftNow);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            setTimeout(restoreDraftNow, 0);
+        });
+    } else {
+        setTimeout(restoreDraftNow, 0);
+    }
+})();
+</script>
 </body>
 </html>
