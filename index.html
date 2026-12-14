@@ -1362,7 +1362,7 @@
         return map;
     }
 
-    function syncPerColorUI() {
+    function syncPerColorUI(updateInputs = true) {
         if (typeof state === 'undefined') return;
         ensureContainers();
 
@@ -1422,22 +1422,25 @@
             `;
         }).join('');
 
-        outBox.innerHTML = `
-            <div class="flex items-baseline justify-between gap-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">${L.sectionTitle}</span>
-                <span class="text-[10px] text-slate-400">${L.sectionHint}</span>
-            </div>
-            <div class="space-y-1.5">${rowsHtml}</div>
-        `;
+        if (updateInputs) {
+            outBox.innerHTML = `
+                <div class="flex items-baseline justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">${L.sectionTitle}</span>
+                    <span class="text-[10px] text-slate-400">${L.sectionHint}</span>
+                </div>
+                <div class="space-y-1.5">${rowsHtml}</div>
+            `;
 
-        outBox.querySelectorAll('input[data-color-out]').forEach((inp) => {
-            inp.addEventListener('input', function () {
-                const cid = this.getAttribute('data-color-out');
-                colorOutputs[cid] = this.value;
-                saveColorOutputs();
-                syncPerColorUI();
+            outBox.querySelectorAll('input[data-color-out]').forEach((inp) => {
+                inp.addEventListener('input', function () {
+                    const cid = this.getAttribute('data-color-out');
+                    colorOutputs[cid] = this.value;
+                    saveColorOutputs();
+                    // Обновляем расчёты, не пересоздавая поле ввода.
+                    syncPerColorUI(false);
+                });
             });
-        });
+        }
 
         // Блок результатов по каждому цвету
         resBox.classList.remove('hidden');
@@ -1514,7 +1517,10 @@
         }
     }, true);
 
-    document.addEventListener('input', function () {
+    document.addEventListener('input', function (e) {
+        // Ввод веса по цвету обрабатывается самим полем выше.
+        // Повторный render здесь сбрасывал фокус и мобильную цифровую клавиатуру.
+        if (e.target && e.target.matches('input[data-color-out]')) return;
         setTimeout(syncPerColorUI, 0);
     }, true);
 
@@ -1527,5 +1533,3 @@
     }
 })();
 </script>
-</body>
-</html>
