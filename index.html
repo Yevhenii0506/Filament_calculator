@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Filament Calc" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Filament Yield & Waste Calculator</title>
+
+  <!-- Favicon & Apple Touch Icon -->
+  <link rel="icon" type="image/png" href="icon-512.png" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+
+  <!-- Embedded PWA Web App Manifest -->
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Filament%20Yield%20Calculator%22%2C%22short_name%22%3A%22Filament%20Calc%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f1f5f9%22%2C%22theme_color%22%3A%22%230f172a%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22icon-512.png%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Diamond shimmer swatch */
+    .swatch-diamond {
+      background: linear-gradient(135deg, #e2e8f0 0%, #ffffff 30%, #bae6fd 55%, #f8fafc 75%, #94a3b8 100%);
+      border: 1.5px solid #94a3b8;
+    }
+
+    /* Print styling for clean industrial report */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-card {
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        margin-bottom: 12px !important;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+
+    /* Ensure comfortable touch targets */
+    input, select, button {
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-24">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md no-print">
+    <div class="max-w-3xl mx-auto px-3 py-2.5 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-slate-800 border border-sky-400/50 flex items-center justify-center shrink-0 overflow-hidden">
+            <img src="icon-512.png" alt="Filament Calc" class="w-full h-full object-cover" />
+          </div>
+          <div class="min-w-0">
+            <h1 id="app-title" class="text-sm sm:text-base font-bold leading-tight truncate">Výpočet filamentu</h1>
+            <div class="flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="autosave-status">Automaticky uloženo</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Unit Toggle (kg / g) -->
+          <button id="unit-toggle" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 transition active:scale-95">
+            kg
+          </button>
+          <!-- Install App Info Button -->
+          <button id="install-btn" type="button" aria-label="Install App" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-200 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Segmented Language Switcher in EXACT order: CZ | UA | RU -->
+      <div class="grid grid-cols-3 bg-slate-800 p-1 rounded-xl border border-slate-700" role="tablist">
+        <button data-lang="cz" class="lang-btn py-1.5 rounded-lg text-xs font-bold tracking-wide transition">CZ</button>
+        <button data-lang="ua" class="lang-btn py-1.5 rounded-lg text-xs font-bold tracking-wide transition">UA</button>
+        <button data-lang="ru" class="lang-btn py-1.5 rounded-lg text-xs font-bold tracking-wide transition">RU</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print-only Report Header -->
+  <div class="print-only max-w-3xl mx-auto px-4 pt-4 pb-2 border-b-2 border-slate-800 mb-4">
+    <h1 id="print-title" class="text-xl font-bold">Výpočet výtěžnosti filamentu a odpadu</h1>
+    <div class="flex justify-between text-xs text-slate-600 mt-1">
+      <span id="print-batch"></span>
+      <span id="print-date"></span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-3 py-4 space-y-5">
+
+    <!-- Batch / Shift Note -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 print-card no-print">
+      <label for="batch-note" id="label-batch" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+        Směna / Poznámka
+      </label>
+      <input
+        id="batch-note"
+        type="text"
+        class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none text-sm font-medium transition"
+        placeholder="..."
+      />
+    </section>
+
+    <!-- STEP 1: Polymer Plates Input -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3.5 print-card">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+          <h2 id="step1-title" class="text-base font-bold text-slate-900">Vstup: Polymerové desky</h2>
+        </div>
+        <button id="add-plate-btn" type="button" class="no-print px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition active:scale-95 flex items-center gap-1 min-h-[40px]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span id="add-plate-text">Přidat desku</span>
+        </button>
+      </div>
+
+      <!-- Plates List -->
+      <div id="plates-container" class="space-y-2.5"></div>
+
+      <!-- Grouped Raw Totals by Color -->
+      <div id="plate-totals-summary" class="pt-2 border-t border-slate-100"></div>
+    </section>
+
+    <!-- STEP 2: Finished Filament Input -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4 print-card">
+      <div class="flex items-center gap-2">
+        <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
+        <div>
+          <h2 id="step2-title" class="text-base font-bold text-slate-900">Hotový produkt: Filament</h2>
+          <p id="step2-subtitle" class="text-xs text-slate-500">Zadejte hmotnost nití podle barvy a průměru (mm)</p>
+        </div>
+      </div>
+
+      <div id="filament-container" class="space-y-4"></div>
+    </section>
+
+    <!-- STEP 3: Results & Waste Calculation -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4 print-card">
+      <div class="flex items-center gap-2">
+        <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">3</span>
+        <h2 id="results-title" class="text-base font-bold text-slate-900">Výsledky a odpad plastu</h2>
+      </div>
+
+      <!-- Overall Summary Card -->
+      <div id="overall-summary"></div>
+
+      <!-- Per-Color Breakdown -->
+      <div id="color-results-container" class="space-y-3"></div>
+    </section>
+
+    <!-- Export, Print, Share & Reset Actions -->
+    <section class="space-y-2.5 no-print">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <button id="print-btn" type="button" class="h-12 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.98]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span id="btn-print-text">Tisk</span>
+        </button>
+
+        <button id="share-btn" type="button" class="h-12 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.98]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          <span id="btn-share-text">Sdílet</span>
+        </button>
+
+        <button id="save-btn" type="button" class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition active:scale-[0.98]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span id="btn-save-text">Uložit CSV</span>
+        </button>
+      </div>
+
+      <button id="reset-btn" type="button" class="w-full h-12 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+        <span id="btn-reset-text">Nová směna / Vymazat vše</span>
+      </button>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 no-print"></div>
+
+  <!-- Install App Modal -->
+  <div id="install-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="install-modal-title" class="text-lg font-bold text-slate-900">Instalace jako aplikace</h3>
+        <button id="close-install-modal" type="button" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold">✕</button>
+      </div>
+      <div id="install-modal-body" class="space-y-3 text-sm text-slate-700 leading-relaxed"></div>
+      <button id="ok-install-modal" type="button" class="w-full h-11 rounded-xl bg-slate-900 text-white font-bold text-sm">OK</button>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal (no native confirm/alert) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Vymazat všechna data?</h3>
+      <p id="confirm-body" class="text-sm text-slate-600">Tato akce vymaže všechny desky a zadané hmotnosti nití.</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="cancel-reset-btn" type="button" class="h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">Zrušit</button>
+        <button id="confirm-reset-btn" type="button" class="h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">Vymazat</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'filament_yield_calc_v1';
+      const DIAMETERS = ['0.15', '0.2', '0.25', '0.3', '0.6', '0.8'];
+      const COLOR_KEYS = ['black', 'yellow', 'blue', 'green', 'diamond'];
+
+      const COLOR_META = {
+        black:   { swatchClass: 'bg-slate-950 border border-slate-700' },
+        yellow:  { swatchClass: 'bg-yellow-400 border border-yellow-500' },
+        blue:    { swatchClass: 'bg-blue-600 border border-blue-700' },
+        green:   { swatchClass: 'bg-emerald-600 border border-emerald-700' },
+        diamond: { swatchClass: 'swatch-diamond' }
+      };
+
+      const I18N = {
+        cz: {
+          appTitle: 'Výpočet filamentu',
+          printTitle: 'Výpočet výtěžnosti filamentu a odpadu',
+          autosave: 'Automaticky uloženo',
+          labelBatch: 'Směna / Poznámka',
+          batchPlaceholder: 'Např. Ranní směna, dávka #42...',
+          step1Title: 'Vstup: Polymerové desky',
+          addPlate: 'Přidat desku',
+          plateWord: 'Deska',
+          weightPlaceholder: 'Hmotnost',
+          rawTotalTitle: 'Celkem suroviny podle barvy:',
+          step2Title: 'Hotový produkt: Filament',
+          step2Subtitle: 'Zadejte hmotnost nití podle barvy a průměru (mm)',
+          noPlatesHint: 'Nejprve přidejte alespoň jednu desku v kroku 1.',
+          subtotal: 'Celkem nití:',
+          resultsTitle: 'Výsledky a odpad plastu',
+          overallTitle: 'CELKOVÝ SOUHRN',
+          rawWeight: 'Vstup (desky)',
+          finishedWeight: 'Výstup (nitě)',
+          wasteWeight: 'Odpad',
+          yieldPct: 'Výtěžnost',
+          wastePct: 'Odpad %',
+          negativeWarn: 'Pozor: Výstup je větší než vstup!',
+          btnPrint: 'Tisk',
+          btnShare: 'Sdílet',
+          btnSave: 'Uložit CSV',
+          btnReset: 'Nová směna / Vymazat vše',
+          copiedToast: 'Zpráva zkopírována do schránky!',
+          savedToast: 'Soubor CSV byl stažen!',
+          resetToast: 'Data byla vymazána.',
+          confirmTitle: 'Vymazat všechna data?',
+          confirmBody: 'Opravdu chcete vymazat všechny desky a zadané hmotnosti nití? Tuto akci nelze vrátit.',
+          cancel: 'Zrušit',
+          confirmDelete: 'Vymazat',
+          installTitle: 'Jak nainstalovat jako aplikaci',
+          installBody: `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-slate-900 mb-1">iPhone (Safari):</p>
+              <p>Klepněte na ikonu <strong>Sdílet</strong> (čtvereček se šipkou nahoru) a vyberte <strong>Přidat na plochu</strong>.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-slate-900 mb-1">Android (Chrome):</p>
+              <p>Klepněte na <strong>Menu (⋮)</strong> vpravo nahoře a vyberte <strong>Přidat na plochu</strong> / <strong>Nainstalovat aplikaci</strong>.</p>
+            </div>
+            <p class="text-xs text-slate-500">Aplikace se pak otevře samostatně na celou obrazovku bez lišty prohlížeče a všechna data zůstanou uložena.</p>
+          `,
+          colors: {
+            black: 'Černá',
+            yellow: 'Žlutá',
+            blue: 'Modrá',
+            green: 'Zelená',
+            diamond: 'Diamantová'
+          }
+        },
+        ua: {
+          appTitle: 'Розрахунок філаменту',
+          printTitle: 'Розрахунок виходу філаменту та відходів',
+          autosave: 'Автоматично збережено',
+          labelBatch: 'Зміна / Примітка',
+          batchPlaceholder: 'Напр. Ранкова зміна, партія #42...',
+          step1Title: 'Вхід: Полімерні пластини',
+          addPlate: 'Додати пластину',
+          plateWord: 'Пластина',
+          weightPlaceholder: 'Вага',
+          rawTotalTitle: 'Всього сировини за кольором:',
+          step2Title: 'Готовий продукт: Нитка',
+          step2Subtitle: 'Введіть вагу ниток за кольором та діаметром (мм)',
+          noPlatesHint: 'Спочатку додайте хоча б одну пластину на кроці 1.',
+          subtotal: 'Всього ниток:',
+          resultsTitle: 'Результати та відходи пластику',
+          overallTitle: 'ЗАГАЛЬНИЙ ПІДСУМОК',
+          rawWeight: 'Вхід (пластини)',
+          finishedWeight: 'Вихід (нитки)',
+          wasteWeight: 'Відходи',
+          yieldPct: 'Вихід',
+          wastePct: 'Відходи %',
+          negativeWarn: 'Увага: Вихід більший за вхід!',
+          btnPrint: 'Друк',
+          btnShare: 'Поділитися',
+          btnSave: 'Зберегти CSV',
+          btnReset: 'Нова зміна / Очистити все',
+          copiedToast: 'Звіт скопійовано в буфер обміну!',
+          savedToast: 'Файл CSV завантажено!',
+          resetToast: 'Усі дані очищено.',
+          confirmTitle: 'Очистити всі дані?',
+          confirmBody: 'Ви дійсно хочете видалити всі пластини та введені ваги ниток? Цю дію неможливо скасувати.',
+          cancel: 'Скасувати',
+          confirmDelete: 'Очистити',
+          installTitle: 'Як встановити як окрему програму',
+          installBody: `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-slate-900 mb-1">iPhone (Safari):</p>
+              <p>Натисніть <strong>Поділитися</strong> (квадрат зі стрілкою вгору) та оберіть <strong>На початковий екран</strong>.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-slate-900 mb-1">Android (Chrome):</p>
+              <p>Натисніть <strong>Меню (⋮)</strong> вгорі праворуч та оберіть <strong>Додати на головний екран</strong> / <strong>Встановити додаток</strong>.</p>
+            </div>
+            <p class="text-xs text-slate-500">Після цього програма відкриватиметься окремо без браузера, а всі дані збережуться.</p>
+          `,
+          colors: {
+            black: 'Чорний',
+            yellow: 'Жовтий',
+            blue: 'Синій',
+            green: 'Зелений',
+            diamond: 'Алмазний'
+          }
+        },
+        ru: {
+          appTitle: 'Расчёт филамента',
+          printTitle: 'Расчёт выхода филамента и отходов',
+          autosave: 'Автоматически сохранено',
+          labelBatch: 'Смена / Примечание',
+          batchPlaceholder: 'Напр. Утренняя смена, партия #42...',
+          step1Title: 'Вход: Полимерные пластины',
+          addPlate: 'Добавить пластину',
+          plateWord: 'Пластина',
+          weightPlaceholder: 'Вес',
+          rawTotalTitle: 'Всего сырья по цветам:',
+          step2Title: 'Готовый продукт: Нити',
+          step2Subtitle: 'Введите вес нитей по цвету и диаметру (мм)',
+          noPlatesHint: 'Сначала добавьте хотя бы одну пластину на шаге 1.',
+          subtotal: 'Всего нитей:',
+          resultsTitle: 'Результаты и отходы пластика',
+          overallTitle: 'ОБЩИЙ ИТОГ',
+          rawWeight: 'Вход (пластины)',
+          finishedWeight: 'Выход (нити)',
+          wasteWeight: 'Отходы',
+          yieldPct: 'Выход',
+          wastePct: 'Отходы %',
+          negativeWarn: 'Внимание: Выход больше входа!',
+          btnPrint: 'Печать',
+          btnShare: 'Передать',
+          btnSave: 'Сохранить CSV',
+          btnReset: 'Новая смена / Очистить всё',
+          copiedToast: 'Отчёт скопирован в буфер обмена!',
+          savedToast: 'Файл CSV сохранён!',
+          resetToast: 'Все данные очищены.',
+          confirmTitle: 'Очистить все данные?',
+          confirmBody: 'Вы действительно хотите удалить все пластины и введённые веса нитей? Это действие нельзя отменить.',
+          cancel: 'Отмена',
+          confirmDelete: 'Очистить',
+          installTitle: 'Как установить как отдельную программу',
+          installBody: `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-slate-900 mb-1">iPhone (Safari):</p>
+              <p>Нажмите <strong>Поделиться</strong> (квадрат со стрелкой вверх) и выберите <strong>На экран «Домой»</strong>.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="font-bold text-slate-900 mb-1">Android (Chrome):</p>
+              <p>Нажмите <strong>Меню (⋮)</strong> вверху справа и выберите <strong>Добавить на главный экран</strong> / <strong>Установить приложение</strong>.</p>
+            </div>
+            <p class="text-xs text-slate-500">Программа будет открываться отдельно без Safari/Chrome, а все данные сохранятся.</p>
+          `,
+          colors: {
+            black: 'Черный',
+            yellow: 'Желтый',
+            blue: 'Синий',
+            green: 'Зеленый',
+            diamond: 'Алмазный'
+          }
+        }
+      };
+
+      // Default fresh state
+      function createDefaultState() {
+        return {
+          lang: 'cz',
+          unit: 'kg',
+          batchNote: '',
+          plates: [
+            { id: Date.now(), color: 'black', weight: '' }
+          ],
+          filaments: {} // { [color]: { [diameter]: string } }
+        };
+      }
+
+      let state = loadState();
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return createDefaultState();
+          return {
+            lang: ['cz', 'ua', 'ru'].includes(parsed.lang) ? parsed.lang : 'cz',
+            unit: ['kg', 'g'].includes(parsed.unit) ? parsed.unit : 'kg',
+            batchNote: typeof parsed.batchNote === 'string' ? parsed.batchNote : '',
+            plates: Array.isArray(parsed.plates) ? parsed.plates : [],
+            filaments: parsed.filaments && typeof parsed.filaments === 'object' ? parsed.filaments : {}
+          };
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota errors gracefully
+        }
+      }
+
+      // Parse European decimal input (supports both comma and dot)
+      function parseNum(val) {
+        if (val === null || val === undefined) return 0;
+        const cleaned = String(val).trim().replace(/\s+/g, '').replace(',', '.');
+        if (cleaned === '') return 0;
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      }
+
+      function fmtNum(n, decimals = 2) {
+        if (!Number.isFinite(n)) return '0';
+        const fixed = state.unit === 'g' ? Math.round(n).toString() : n.toFixed(decimals);
+        return fixed.replace(/\.00$/, '');
+      }
+
+      function fmtPct(n) {
+        if (!Number.isFinite(n)) return '0.0%';
+        return n.toFixed(1) + '%';
+      }
+
+      function t() {
+        return I18N[state.lang] || I18N.cz;
+      }
+
+      function getActiveColors() {
+        const set = new Set();
+        state.plates.forEach(p => {
+          if (COLOR_KEYS.includes(p.color)) set.add(p.color);
+        });
+        return COLOR_KEYS.filter(c => set.has(c));
+      }
+
+      function computeTotals() {
+        const activeColors = getActiveColors();
+        const byColor = {};
+        let totalRaw = 0;
+        let totalFinished = 0;
+
+        activeColors.forEach(color => {
+          let raw = 0;
+          state.plates.forEach(p => {
+            if (p.color === color) raw += parseNum(p.weight);
+          });
+
+          let finished = 0;
+          const colorFil = state.filaments[color] || {};
+          DIAMETERS.forEach(d => {
+            finished += parseNum(colorFil[d]);
+          });
+
+          const waste = raw - finished;
+          const yieldPct = raw > 0 ? (finished / raw) * 100 : 0;
+          const wastePct = raw > 0 ? (waste / raw) * 100 : 0;
+
+          byColor[color] = { raw, finished, waste, yieldPct, wastePct };
+          totalRaw += raw;
+          totalFinished += finished;
+        });
+
+        const totalWaste = totalRaw - totalFinished;
+        const totalYieldPct = totalRaw > 0 ? (totalFinished / totalRaw) * 100 : 0;
+        const totalWastePct = totalRaw > 0 ? (totalWaste / totalRaw) * 100 : 0;
+
+        return {
+          activeColors,
+          byColor,
+          totalRaw,
+          totalFinished,
+          totalWaste,
+          totalYieldPct,
+          totalWastePct
+        };
+      }
+
+      // Show toast message
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2600);
+      }
+
+      // Update static UI labels for current language
+      function updateStaticText() {
+        const dict = t();
+        document.documentElement.lang = state.lang === 'cz' ? 'cs' : (state.lang === 'ua' ? 'uk' : 'ru');
+        document.getElementById('app-title').textContent = dict.appTitle;
+        document.getElementById('print-title').textContent = dict.printTitle;
+        document.getElementById('autosave-status').textContent = dict.autosave;
+        document.getElementById('label-batch').textContent = dict.labelBatch;
+        document.getElementById('batch-note').placeholder = dict.batchPlaceholder;
+        document.getElementById('step1-title').textContent = dict.step1Title;
+        document.getElementById('add-plate-text').textContent = dict.addPlate;
+        document.getElementById('step2-title').textContent = dict.step2Title;
+        document.getElementById('step2-subtitle').textContent = dict.step2Subtitle;
+        document.getElementById('results-title').textContent = dict.resultsTitle;
+        document.getElementById('btn-print-text').textContent = dict.btnPrint;
+        document.getElementById('btn-share-text').textContent = dict.btnShare;
+        document.getElementById('btn-save-text').textContent = dict.btnSave;
+        document.getElementById('btn-reset-text').textContent = dict.btnReset;
+        document.getElementById('confirm-title').textContent = dict.confirmTitle;
+        document.getElementById('confirm-body').textContent = dict.confirmBody;
+        document.getElementById('cancel-reset-btn').textContent = dict.cancel;
+        document.getElementById('confirm-reset-btn').textContent = dict.confirmDelete;
+        document.getElementById('install-modal-title').textContent = dict.installTitle;
+        document.getElementById('install-modal-body').innerHTML = dict.installBody;
+        document.getElementById('unit-toggle').textContent = state.unit;
+
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          const isActive = btn.dataset.lang === state.lang;
+          btn.className = isActive
+            ? 'lang-btn py-1.5 rounded-lg text-xs font-bold tracking-wide transition bg-sky-500 text-white shadow'
+            : 'lang-btn py-1.5 rounded-lg text-xs font-bold tracking-wide transition text-slate-300 hover:text-white';
+        });
+
+        document.getElementById('batch-note').value = state.batchNote;
+      }
+
+      // Render Step 1: Plates
+      function renderPlates() {
+        const dict = t();
+        const container = document.getElementById('plates-container');
+        container.innerHTML = '';
+
+        state.plates.forEach((plate, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200';
+
+          const swatch = document.createElement('div');
+          swatch.className = `w-7 h-7 rounded-lg shrink-0 shadow-inner ${COLOR_META[plate.color].swatchClass}`;
+
+          const select = document.createElement('select');
+          select.className = 'h-11 px-2.5 rounded-xl bg-white border border-slate-300 text-sm font-semibold text-slate-800 outline-none focus:border-sky-500 min-w-0 flex-1';
+          COLOR_KEYS.forEach(key => {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = dict.colors[key];
+            if (key === plate.color) opt.selected = true;
+            select.appendChild(opt);
+          });
+          select.addEventListener('change', (e) => {
+            plate.color = e.target.value;
+            saveState();
+            renderPlates();
+            renderFilaments();
+            renderResults();
+          });
+
+          const weightWrap = document.createElement('div');
+          weightWrap.className = 'relative w-28 sm:w-32 shrink-0';
+
+          const weightInput = document.createElement('input');
+          weightInput.type = 'text';
+          weightInput.inputMode = 'decimal';
+          weightInput.autocomplete = 'off';
+          weightInput.value = plate.weight;
+          weightInput.placeholder = '0.0';
+          weightInput.className = 'w-full h-11 pl-3 pr-8 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-right';
+          weightInput.addEventListener('input', (e) => {
+            plate.weight = e.target.value;
+            saveState();
+            renderPlateTotalsOnly();
+            renderResults();
+          });
+
+          const unitTag = document.createElement('span');
+          unitTag.className = 'absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none';
+          unitTag.textContent = state.unit;
+
+          weightWrap.appendChild(weightInput);
+          weightWrap.appendChild(unitTag);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'no-print w-11 h-11 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-400 hover:text-rose-600 flex items-center justify-center shrink-0 transition active:scale-95';
+          delBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+          delBtn.addEventListener('click', () => {
+            state.plates = state.plates.filter(p => p.id !== plate.id);
+            saveState();
+            renderPlates();
+            renderFilaments();
+            renderResults();
+          });
+
+          row.appendChild(swatch);
+          row.appendChild(select);
+          row.appendChild(weightWrap);
+          row.appendChild(delBtn);
+          container.appendChild(row);
+        });
+
+        renderPlateTotalsOnly();
+      }
+
+      // Separate updater so typing weight never steals focus
+      function renderPlateTotalsOnly() {
+        const dict = t();
+        const totals = computeTotals();
+        const summary = document.getElementById('plate-totals-summary');
+        if (totals.activeColors.length === 0) {
+          summary.innerHTML = '';
+          return;
+        }
+        let html = `<p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">${dict.rawTotalTitle}</p><div class="flex flex-wrap gap-2">`;
+        totals.activeColors.forEach(c => {
+          const w = totals.byColor[c].raw;
+          html += `
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">
+              <span class="w-3 h-3 rounded-full ${COLOR_META[c].swatchClass}"></span>
+              <span>${dict.colors[c]}:</span>
+              <span class="text-slate-900">${fmtNum(w)} ${state.unit}</span>
+            </div>`;
+        });
+        html += '</div>';
+        summary.innerHTML = html;
+      }
+
+      // Render Step 2: Finished Filament by Color & Diameter
+      function renderFilaments() {
+        const dict = t();
+        const container = document.getElementById('filament-container');
+        const activeColors = getActiveColors();
+        container.innerHTML = '';
+
+        if (activeColors.length === 0) {
+          container.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-sm text-slate-500">${dict.noPlatesHint}</div>`;
+          return;
+        }
+
+        activeColors.forEach(color => {
+          if (!state.filaments[color]) state.filaments[color] = {};
+
+          const card = document.createElement('div');
+          card.className = 'rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3';
+
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between gap-2 pb-2 border-b border-slate-200';
+          header.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md shadow-inner ${COLOR_META[color].swatchClass}"></span>
+              <span class="font-bold text-sm text-slate-900">${dict.colors[color]}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-600">
+              ${dict.subtotal} <span id="subtotal-${color}" class="text-slate-900 text-sm">0 ${state.unit}</span>
+            </div>`;
+          card.appendChild(header);
+
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-2 sm:grid-cols-3 gap-2.5';
+
+          DIAMETERS.forEach(diam => {
+            const field = document.createElement('div');
+            field.className = 'flex flex-col gap-1';
+
+            const lbl = document.createElement('label');
+            lbl.className = 'text-xs font-bold text-slate-600 pl-1';
+            lbl.textContent = `Ø ${diam} mm`;
+
+            const wrap = document.createElement('div');
+            wrap.className = 'relative';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.inputMode = 'decimal';
+            input.autocomplete = 'off';
+            input.value = state.filaments[color][diam] || '';
+            input.placeholder = '0.0';
+            input.className = 'w-full h-11 pl-3 pr-8 rounded-xl bg-white border border-slate-300 text-sm font-bold text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 text-right';
+            input.addEventListener('input', (e) => {
+              state.filaments[color][diam] = e.target.value;
+              saveState();
+              renderResults();
+            });
+
+            const unitTag = document.createElement('span');
+            unitTag.className = 'absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none';
+            unitTag.textContent = state.unit;
+
+            wrap.appendChild(input);
+            wrap.appendChild(unitTag);
+            field.appendChild(lbl);
+            field.appendChild(wrap);
+            grid.appendChild(field);
+          });
+
+          card.appendChild(grid);
+          container.appendChild(card);
+        });
+      }
+
+      // Render Step 3: Results & Waste Calculation
+      function renderResults() {
+        const dict = t();
+        const totals = computeTotals();
+
+        // Update subtotals inside Step 2 cards without re-rendering inputs
+        totals.activeColors.forEach(color => {
+          const el = document.getElementById(`subtotal-${color}`);
+          if (el) el.textContent = `${fmtNum(totals.byColor[color].finished)} ${state.unit}`;
+        });
+
+        // Overall Summary Card
+        const overallEl = document.getElementById('overall-summary');
+        const isOverallNeg = totals.totalWaste < -0.0001;
+        const overallWasteColor = isOverallNeg ? 'text-rose-600' : (totals.totalWastePct > 15 ? 'text-amber-600' : 'text-emerald-600');
+
+        overallEl.innerHTML = `
+          <div class="rounded-2xl bg-slate-900 text-white p-4 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold tracking-wider uppercase text-sky-400">${dict.overallTitle}</span>
+              ${isOverallNeg ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">${dict.negativeWarn}</span>` : ''}
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <div class="text-[11px] text-slate-400">${dict.rawWeight}</div>
+                <div class="text-base sm:text-lg font-extrabold">${fmtNum(totals.totalRaw)} ${state.unit}</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-400">${dict.finishedWeight}</div>
+                <div class="text-base sm:text-lg font-extrabold text-sky-300">${fmtNum(totals.totalFinished)} ${state.unit}</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-400">${dict.wasteWeight}</div>
+                <div class="text-base sm:text-lg font-extrabold ${isOverallNeg ? 'text-rose-400' : 'text-amber-300'}">${fmtNum(totals.totalWaste)} ${state.unit}</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-slate-400">${dict.wastePct}</div>
+                <div class="text-base sm:text-lg font-extrabold ${isOverallNeg ? 'text-rose-400' : (totals.totalWastePct > 15 ? 'text-amber-300' : 'text-emerald-400')}">${fmtPct(totals.totalWastePct)}</div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-700/80 flex items-center justify-between text-xs">
+              <span class="text-slate-300">${dict.yieldPct}:</span>
+              <span class="font-bold text-white">${fmtPct(totals.totalYieldPct)}</span>
+            </div>
+          </div>`;
+
+        // Per-Color Breakdown
+        const listEl = document.getElementById('color-results-container');
+        listEl.innerHTML = '';
+
+        totals.activeColors.forEach(color => {
+          const data = totals.byColor[color];
+          const isNeg = data.waste < -0.0001;
+          const badgeClass = isNeg
+            ? 'bg-rose-100 text-rose-700 border-rose-200'
+            : (data.wastePct > 15 ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200');
+
+          const card = document.createElement('div');
+          card.className = 'rounded-xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded-full ${COLOR_META[color].swatchClass}"></span>
+                <span class="font-bold text-sm text-slate-900">${dict.colors[color]}</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg border text-xs font-extrabold ${badgeClass}">
+                ${dict.wastePct}: ${fmtPct(data.wastePct)}
+              </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs pt-1">
+              <div class="bg-white rounded-lg p-2 border border-slate-200/80">
+                <div class="text-slate-500">${dict.rawWeight}</div>
+                <div class="font-bold text-slate-900 mt-0.5">${fmtNum(data.raw)} ${state.unit}</div>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-slate-200/80">
+                <div class="text-slate-500">${dict.finishedWeight}</div>
+                <div class="font-bold text-sky-700 mt-0.5">${fmtNum(data.finished)} ${state.unit}</div>
+              </div>
+              <div class="bg-white rounded-lg p-2 border border-slate-200/80">
+                <div class="text-slate-500">${dict.wasteWeight}</div>
+                <div class="font-bold ${isNeg ? 'text-rose-600' : 'text-slate-900'} mt-0.5">${fmtNum(data.waste)} ${state.unit}</div>
+              </div>
+            </div>
+            ${isNeg ? `<p class="text-[11px] font-bold text-rose-600">${dict.negativeWarn}</p>` : ''}
+          `;
+          listEl.appendChild(card);
+        });
+      }
+
+      // Build formatted plain-text report for Share / Clipboard
+      function buildTextReport() {
+        const dict = t();
+        const totals = computeTotals();
+        const now = new Date().toLocaleString();
+        let lines = [
+          dict.printTitle,
+          `${now}${state.batchNote ? ' | ' + state.batchNote : ''}`,
+          '--------------------------------'
+        ];
+
+        totals.activeColors.forEach(color => {
+          const d = totals.byColor[color];
+          lines.push(
+            `${dict.colors[color]}:`,
+            `  ${dict.rawWeight}: ${fmtNum(d.raw)} ${state.unit}`,
+            `  ${dict.finishedWeight}: ${fmtNum(d.finished)} ${state.unit}`,
+            `  ${dict.wasteWeight}: ${fmtNum(d.waste)} ${state.unit} (${fmtPct(d.wastePct)})`
+          );
+          const colorFil = state.filaments[color] || {};
+          const diams = DIAMETERS
+            .filter(dm => parseNum(colorFil[dm]) > 0)
+            .map(dm => `Ø${dm}: ${fmtNum(parseNum(colorFil[dm]))}${state.unit}`);
+          if (diams.length) lines.push(`  [${diams.join(', ')}]`);
+        });
+
+        lines.push(
+          '--------------------------------',
+          `${dict.overallTitle}:`,
+          `${dict.rawWeight}: ${fmtNum(totals.totalRaw)} ${state.unit}`,
+          `${dict.finishedWeight}: ${fmtNum(totals.totalFinished)} ${state.unit}`,
+          `${dict.wasteWeight}: ${fmtNum(totals.totalWaste)} ${state.unit}`,
+          `${dict.yieldPct}: ${fmtPct(totals.totalYieldPct)} | ${dict.wastePct}: ${fmtPct(totals.totalWastePct)}`
+        );
+        return lines.join('\n');
+      }
+
+      // Build CSV report for download
+      function downloadCSV() {
+        const dict = t();
+        const totals = computeTotals();
+        const rows = [
+          ['Color', 'Raw Weight (' + state.unit + ')', 'Finished Weight (' + state.unit + ')', 'Waste (' + state.unit + ')', 'Yield %', 'Waste %', ...DIAMETERS.map(d => 'Ø' + d + 'mm')]
+        ];
+
+        totals.activeColors.forEach(color => {
+          const d = totals.byColor[color];
+          const colorFil = state.filaments[color] || {};
+          rows.push([
+            dict.colors[color],
+            fmtNum(d.raw),
+            fmtNum(d.finished),
+            fmtNum(d.waste),
+            d.yieldPct.toFixed(1),
+            d.wastePct.toFixed(1),
+            ...DIAMETERS.map(dm => fmtNum(parseNum(colorFil[dm])))
+          ]);
+        });
+
+        rows.push([
+          dict.overallTitle,
+          fmtNum(totals.totalRaw),
+          fmtNum(totals.totalFinished),
+          fmtNum(totals.totalWaste),
+          totals.totalYieldPct.toFixed(1),
+          totals.totalWastePct.toFixed(1),
+          ...DIAMETERS.map(() => '')
+        ]);
+
+        const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        a.href = url;
+        a.download = `filament-report-${stamp}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(dict.savedToast);
+      }
+
+      // Copy fallback using execCommand for iframe compatibility
+      function copyToClipboardFallback(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(t().copiedToast);
+        } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function renderAll() {
+        updateStaticText();
+        renderPlates();
+        renderFilaments();
+        renderResults();
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lang = btn.dataset.lang;
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.getElementById('unit-toggle').addEventListener('click', () => {
+        state.unit = state.unit === 'kg' ? 'g' : 'kg';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('batch-note').addEventListener('input', (e) => {
+        state.batchNote = e.target.value;
+        saveState();
+      });
+
+      document.getElementById('add-plate-btn').addEventListener('click', () => {
+        state.plates.push({ id: Date.now() + Math.random(), color: 'black', weight: '' });
+        saveState();
+        renderPlates();
+        renderFilaments();
+        renderResults();
+      });
+
+      document.getElementById('print-btn').addEventListener('click', () => {
+        document.getElementById('print-date').textContent = new Date().toLocaleString();
+        document.getElementById('print-batch').textContent = state.batchNote || '';
+        window.print();
+      });
+
+      document.getElementById('share-btn').addEventListener('click', async () => {
+        const text = buildTextReport();
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: t().appTitle, text });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        copyToClipboardFallback(text);
+      });
+
+      document.getElementById('save-btn').addEventListener('click', downloadCSV);
+
+      // Install Modal
+      const installModal = document.getElementById('install-modal');
+      document.getElementById('install-btn').addEventListener('click', () => {
+        installModal.classList.remove('hidden');
+        installModal.classList.add('flex');
+      });
+      ['close-install-modal', 'ok-install-modal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          installModal.classList.add('hidden');
+          installModal.classList.remove('flex');
+        });
+      });
+
+      // Reset Confirmation Modal
+      const confirmModal = document.getElementById('confirm-modal');
+      document.getElementById('reset-btn').addEventListener('click', () => {
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+      });
+      document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+      });
+      document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+        const keepLang = state.lang;
+        const keepUnit = state.unit;
+        state = createDefaultState();
+        state.lang = keepLang;
+        state.unit = keepUnit;
+        saveState();
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        renderAll();
+        showToast(t().resetToast);
+      });
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
